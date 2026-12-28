@@ -1,8 +1,6 @@
 services:
   richeh-mp3-organizer:
     image: ghcr.io/crcking/richeh-mp3-organizer:latest
-    # To build locally instead of pulling from GHCR, uncomment:
-    # build: .
     container_name: richeh-mp3-organizer
     restart: unless-stopped
     ports:
@@ -11,31 +9,8 @@ services:
       - PUID=1000
       - PGID=1000
       - TZ=UTC
-      - DEFAULT_LANG=smart-ar
-      - FILENAME_FORMAT={artist} - {title}
-      - SAVE_COVERS=true
-      - FETCH_ALBUM_POSTER=true
-      - AUTO_VIDEO_THUMBNAIL=true
-      - DUPLICATE_DETECTION=true
-      - COVER_FORMAT=jpg
-      - MIN_RES=500
-      - WATCH_POLL_INTERVAL=5
-      - FILE_STABILITY_SECONDS=8
-      # Optional: Gemini AI resolver for tricky Arabic / Franco-Arabic songs
-      - GEMINI_API_KEY=
-      - GEMINI_MODEL=gemini-flash-latest
-      # Optional: Isolated Telegram Bot + yt-dlp downloader
-      - TELEGRAM_BOT_TOKEN=
-      - TELEGRAM_ALLOWED_USERS=
-      - TELEGRAM_NOTIFY_CHAT_ID=
-      # Optional: Plex Music Library auto-refresh
-      - PLEX_URL=
-      - PLEX_TOKEN=
-      - PLEX_SECTION_ID=
-      - PLEX_SCAN_PATH=
-      - PLEX_ENABLED=false
-      # Optional: Comma-separated extra watch dirs seeded on first start
-      - EXTRA_WATCH_DIRS=
+      # All other settings (Gemini, Telegram, Plex, language, watcher) are configured
+      # from the Web UI under Settings. See .env.example for optional env overrides.
     volumes:
       - ./config:/config
       - ./data:/data
