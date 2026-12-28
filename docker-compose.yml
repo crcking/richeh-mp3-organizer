@@ -1,3 +1,4 @@
+name: richeh-mp3-organizer
 services:
   richeh-mp3-organizer:
     image: ghcr.io/crcking/richeh-mp3-organizer:latest
@@ -6,14 +7,32 @@ services:
     ports:
       - "8787:8787"
     environment:
-      - PUID=1000
+      - PUID=999
       - PGID=1000
-      - TZ=UTC
-      # All other settings (Gemini, Telegram, Plex, language, watcher) are configured
-      # from the Web UI under Settings. See .env.example for optional env overrides.
+      - TZ=Asia/Nicosia
+      # All other settings (Gemini, Telegram, Plex, language, watcher) are configured in the Web UI.
     volumes:
-      - ./config:/config
-      - ./data:/data
+      - /DATA/AppData/richeh-mp3-organizer/config:/config
+      - /DATA/AppData/richeh-mp3-organizer/data:/data
+      # Optional: Mount your finished music folder directly as /data/done
+      # - /DATA/.media/HDD/media/music/MP3-Organizer:/data/done
       # Optional: Mount extra folders to watch under /watch
-      # - /path/to/music_inbox:/watch/music_inbox
-      # - /path/to/downloads:/watch/downloads
+      # - /DATA/.media/HDD/media/music:/watch/hdd_music
+      # - /DATA/.media/HDD/media/downloads:/watch/hdd_downloads
+    networks:
+      - richeh-mp3-organizer-network
+
+networks:
+  richeh-mp3-organizer-network:
+    driver: bridge
+
+x-casaos:
+  hostname: ""
+  icon: https://cdn.jsdelivr.net/gh/selfhst/icons/png/plexamp.png
+  index: /
+  is_uncontrolled: false
+  main: richeh-mp3-organizer
+  port_map: "8787"
+  scheme: http
+  title:
+    custom: Richeh MP3 Organizer

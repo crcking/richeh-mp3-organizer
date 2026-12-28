@@ -5,15 +5,12 @@ services:
     container_name: richeh-mp3-organizer
     restart: unless-stopped
     ports:
-      - target: 8787
-        published: "8787"
-        protocol: tcp
+      - "8787:8787"
     environment:
       - PUID=999
       - PGID=1000
       - TZ=Asia/Nicosia
-      # All other settings (Gemini, Telegram, Plex, language, watcher) are configured
-      # from the Web UI under Settings. See .env.example for optional env overrides.
+      # All other settings (Gemini, Telegram, Plex, language, watcher) are configured in the Web UI.
     volumes:
       - /DATA/AppData/richeh-mp3-organizer/config:/config
       - /DATA/AppData/richeh-mp3-organizer/data:/data
@@ -22,39 +19,20 @@ services:
       # Optional: Mount extra folders to watch under /watch
       # - /DATA/.media/HDD/media/music:/watch/hdd_music
       # - /DATA/.media/HDD/media/downloads:/watch/hdd_downloads
-    x-casaos:
-      ports:
-        - container: "8787"
-          description:
-            en_us: Richeh MP3 Organizer Web UI
-            ar_sa: واجهة Richeh MP3 Organizer
-      volumes:
-        - container: /config
-          description:
-            en_us: App settings, SQLite DB, cookies.txt, updated yt-dlp
-            ar_sa: الإعدادات وقاعدة البيانات والملفات المساعدة
-        - container: /data
-          description:
-            en_us: Default inbox, processing, done, review, and duplicates folders
-            ar_sa: مجلدات inbox و processing و done و review و duplicates
+    networks:
+      - richeh-mp3-organizer-network
+
+networks:
+  richeh-mp3-organizer-network:
+    driver: bridge
 
 x-casaos:
-  architectures:
-    - amd64
-    - arm64
+  hostname: ""
+  icon: https://cdn.jsdelivr.net/gh/selfhst/icons/png/plexamp.png
+  index: /
+  is_uncontrolled: false
   main: richeh-mp3-organizer
-  author: Rami Richeh
-  category: Media
-  title:
-    en_us: Richeh MP3 Organizer
-    ar_sa: Richeh MP3 Organizer
-  tagline:
-    en_us: Smart MP3 tagger, high-res cover embedder, multi-folder watcher, duplicate isolation, Telegram yt-dlp bot & Plex auto-refresh
-    ar_sa: منظّم أغاني MP3 ذكي مع مراقبة عدة مجلدات وعزل المكرر وبوت تيليجرام وتحديث Plex
-  description:
-    en_us: Watches multiple folders for MP3 files/albums, detects Arabic vs foreign tracks automatically (smart-ar), embeds 1000x1000 covers losslessly (ID3v2.3), saves covers/, includes Web UI review/editing with video thumbnails, duplicate detection & isolation, optional Gemini AI resolver, isolated Telegram + yt-dlp (Deno) downloader, and Plex auto/force refresh.
-    ar_sa: يراقب عدة مجلدات بحثاً عن ملفات MP3 والألبومات، يميّز تلقائياً بين العربي والأجنبي، يدمج أغلفة عالية الدقة بدون فقدان جودة، مع مراجعة وتعديل الأغاني وعزل المكرر وبوت تيليجرام و yt-dlp وتحديث Plex تلقائياً.
   port_map: "8787"
   scheme: http
-  index: /
-  icon: https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/musicbrainz.png
+  title:
+    custom: Richeh MP3 Organizer
