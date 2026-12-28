@@ -1,0 +1,112 @@
+name: richeh-mp3-organizer
+services:
+  richeh-mp3-organizer:
+    image: ghcr.io/crcking/richeh-mp3-organizer:latest
+    container_name: richeh-mp3-organizer
+    restart: unless-stopped
+    ports:
+      - target: 8787
+        published: "8787"
+        protocol: tcp
+    environment:
+      - PUID=999
+      - PGID=1000
+      - TZ=Asia/Nicosia
+      - WEB_PORT=8787
+      - CONFIG_DIR=/config
+      - DATA_DIR=/data
+      - WATCH_ROOT=/watch
+      - DEFAULT_LANG=smart-ar
+      - FILENAME_FORMAT={artist} - {title}
+      - SAVE_COVERS=true
+      - FETCH_ALBUM_POSTER=true
+      - AUTO_VIDEO_THUMBNAIL=true
+      - DUPLICATE_DETECTION=true
+      - COVER_FORMAT=jpg
+      - MIN_RES=500
+      - WATCH_POLL_INTERVAL=5
+      - FILE_STABILITY_SECONDS=8
+      # Optional: Gemini AI resolver for tricky Arabic / Franco-Arabic songs
+      - GEMINI_API_KEY=
+      - GEMINI_MODEL=gemini-flash-latest
+      # Optional: Isolated Telegram Bot + yt-dlp downloader
+      - TELEGRAM_BOT_TOKEN=
+      - TELEGRAM_ALLOWED_USERS=
+      - TELEGRAM_NOTIFY_CHAT_ID=
+      # Optional: Plex Music Library auto-refresh
+      - PLEX_URL=
+      - PLEX_TOKEN=
+      - PLEX_SECTION_ID=
+      - PLEX_SCAN_PATH=
+      - PLEX_ENABLED=false
+      # Optional: Comma-separated extra watch dirs seeded on first start
+      - EXTRA_WATCH_DIRS=
+    volumes:
+      - /DATA/AppData/richeh-mp3-organizer/config:/config
+      - /DATA/AppData/richeh-mp3-organizer/data:/data
+      # Optional: Mount your finished music folder directly as /data/done
+      # - /DATA/.media/HDD/media/music/MP3-Organizer:/data/done
+      # Optional: Mount extra folders to watch under /watch
+      # - /DATA/.media/HDD/media/music:/watch/hdd_music
+      # - /DATA/.media/HDD/media/downloads:/watch/hdd_downloads
+    x-casaos:
+      envs:
+        - container: DEFAULT_LANG
+          description:
+            en_us: Default naming language (smart-ar, ar, en, auto, keep)
+            ar_sa: لغة التسمية الافتراضية
+        - container: GEMINI_API_KEY
+          description:
+            en_us: Optional Gemini API key for Arabic/Franco-Arabic metadata
+            ar_sa: مفتاح Gemini API (اختياري)
+        - container: TELEGRAM_BOT_TOKEN
+          description:
+            en_us: Optional Telegram Bot token for links & notifications
+            ar_sa: توكن بوت تيليجرام (اختياري)
+        - container: TELEGRAM_ALLOWED_USERS
+          description:
+            en_us: Comma-separated Telegram user IDs allowed to use the bot
+            ar_sa: معرّفات مستخدمي تيليجرام المسموح لهم
+        - container: PLEX_URL
+          description:
+            en_us: Optional Plex server URL (e.g. http://YOUR_PLEX_IP:32400)
+            ar_sa: عنوان سيرفر Plex (اختياري)
+        - container: PLEX_TOKEN
+          description:
+            en_us: Optional X-Plex-Token for automatic library refresh
+            ar_sa: رمز X-Plex-Token لتحديث مكتبة Plex تلقائياً
+      ports:
+        - container: "8787"
+          description:
+            en_us: Richeh MP3 Organizer Web UI
+            ar_sa: واجهة Richeh MP3 Organizer
+      volumes:
+        - container: /config
+          description:
+            en_us: App settings, SQLite DB, cookies.txt, updated yt-dlp
+            ar_sa: الإعدادات وقاعدة البيانات والملفات المساعدة
+        - container: /data
+          description:
+            en_us: Default inbox, processing, done, review, and duplicates folders
+            ar_sa: مجلدات inbox و processing و done و review و duplicates
+
+x-casaos:
+  architectures:
+    - amd64
+    - arm64
+  main: richeh-mp3-organizer
+  author: Rami Richeh
+  category: Media
+  title:
+    en_us: Richeh MP3 Organizer
+    ar_sa: Richeh MP3 Organizer
+  tagline:
+    en_us: Smart MP3 tagger, high-res cover embedder, multi-folder watcher, duplicate isolation, Telegram yt-dlp bot & Plex auto-refresh
+    ar_sa: منظّم أغاني MP3 ذكي مع مراقبة عدة مجلدات وعزل المكرر وبوت تيليجرام وتحديث Plex
+  description:
+    en_us: Watches multiple folders for MP3 files/albums, detects Arabic vs foreign tracks automatically (smart-ar), embeds 1000x1000 covers losslessly (ID3v2.3), saves covers/, includes Web UI review/editing with video thumbnails, duplicate detection & isolation, optional Gemini AI resolver, isolated Telegram + yt-dlp (Deno) downloader, and Plex auto/force refresh.
+    ar_sa: يراقب عدة مجلدات بحثاً عن ملفات MP3 والألبومات، يميّز تلقائياً بين العربي والأجنبي، يدمج أغلفة عالية الدقة بدون فقدان جودة، مع مراجعة وتعديل الأغاني وعزل المكرر وبوت تيليجرام و yt-dlp وتحديث Plex تلقائياً.
+  port_map: "8787"
+  scheme: http
+  index: /
+  icon: https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/musicbrainz.png

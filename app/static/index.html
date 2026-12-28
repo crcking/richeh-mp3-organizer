@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const m = document.querySelector('meta[name="color-scheme"]');
+      if (m) m.content = localStorage.getItem("color-scheme") ?? "light dark";
+    } catch {}
+  </script>
+  <title>Richeh MP3 Organizer</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">♫</span>
+        <div>
+          <h1 class="brand-title">Richeh MP3 Organizer</h1>
+        </div>
+      </div>
+      <div class="status-pills" id="headerPills">
+        <span class="pill" id="pillGemini">Gemini: ...</span>
+        <span class="pill" id="pillTelegram">Telegram: ...</span>
+        <span class="pill" id="pillPlex">Plex: ...</span>
+        <span class="pill" id="pillYtdlp">yt-dlp: ...</span>
+      </div>
+    </div>
+    <nav class="container tabs-wrap" aria-label="أقسام التطبيق">
+      <div class="tablist" role="tablist" aria-label="التنقل الرئيسي">
+        <button type="button" role="tab" id="tab-dashboard" data-panel="panel-dashboard" aria-selected="true">
+          لوحة التحكم والرفع
+        </button>
+        <button type="button" role="tab" id="tab-review" data-panel="panel-review" aria-selected="false">
+          المراجعة <span class="badge" id="reviewBadge" hidden>0</span>
+        </button>
+        <button type="button" role="tab" id="tab-duplicates" data-panel="panel-duplicates" aria-selected="false">
+          المكرر <span class="badge" id="dupBadge" hidden>0</span>
+        </button>
+        <button type="button" role="tab" id="tab-watch" data-panel="panel-watch" aria-selected="false">
+          المجلدات المُراقَبة
+        </button>
+        <button type="button" role="tab" id="tab-settings" data-panel="panel-settings" aria-selected="false">
+          الإعدادات والأدوات
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container app-main">
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Panel 1: Dashboard & Upload -->
+    <section role="tabpanel" id="panel-dashboard" aria-labelledby="tab-dashboard" tabindex="0">
+      <div class="panel-body">
+        <div class="stats-grid" aria-label="إحصائيات">
+          <div class="stat-card">
+            <span class="stat-label">مكتمل</span>
+            <strong class="stat-val success" id="statDone">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">قيد المعالجة</span>
+            <strong class="stat-val info" id="statActive">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">للمراجعة</span>
+            <strong class="stat-val warn" id="statReview">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">مكرر</span>
+            <strong class="stat-val warn" id="statDuplicates">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">مجلدات مراقَبة</span>
+            <strong class="stat-val" id="statFolders">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">أخطاء</span>
+            <strong class="stat-val danger" id="statFailed">0</strong>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <!-- Drag & Drop MP3 Upload -->
+          <div class="card">
+            <h2 class="card-title">رفع أغاني أو ألبوم MP3</h2>
+            <form id="uploadForm" class="stack">
+              <label class="dropzone" id="dropzone" for="fileInput">
+                <input type="file" id="fileInput" name="files" accept=".mp3,audio/mpeg" multiple hidden>
+                <span class="drop-icon" aria-hidden="true">⬆</span>
+                <span class="drop-text">اسحب ملفات MP3 هنا أو اضغط للاختيار</span>
+                <span class="muted" id="selectedFilesText">لم يتم اختيار ملفات بعد</span>
+              </label>
+              <div class="form-row">
+                <div class="field">
+                  <label for="uploadAlbumName">اسم الألبوم (اختياري لعدة ملفات)</label>
+                  <input type="text" id="uploadAlbumName" placeholder="مثال: كوكتيل التسعينات">
+                </div>
+                <div class="field">
+                  <label for="uploadLang">اللغة</label>
+                  <select id="uploadLang">
+                    <option value="">الافتراضي (smart-ar)</option>
+                    <option value="smart-ar">عربي ذكي (smart-ar)</option>
+                    <option value="ar">عربي دائماً (ar)</option>
+                    <option value="en">أجنبي / رسمي (en)</option>
+                    <option value="auto">تلقائي (auto)</option>
+                    <option value="keep">إبقاء الأسماء (keep)</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" class="btn primary" id="uploadBtn">رفع ومعالجة</button>
+            </form>
+          </div>
+
+          <!-- URL Download -->
+          <div class="card">
+            <h2 class="card-title">تنزيل رابط مباشر (yt-dlp)</h2>
+            <p class="muted">ألصق رابط YouTube أو أي موقع مدعوم لتحويله إلى MP3 وتنظيمه وجلب البوستر تلقائياً.</p>
+            <form id="urlForm" class="stack">
+              <div class="field">
+                <label for="urlInput">الرابط</label>
+                <input type="url" id="urlInput" dir="ltr" placeholder="https://www.youtube.com/watch?v=..." required>
+              </div>
+              <div class="field">
+                <label for="urlLang">لغة التسمية</label>
+                <select id="urlLang">
+                  <option value="">الافتراضي (smart-ar)</option>
+                  <option value="smart-ar">عربي ذكي (smart-ar)</option>
+                  <option value="ar">عربي دائماً (ar)</option>
+                  <option value="en">أجنبي / رسمي (en)</option>
+                  <option value="auto">تلقائي (auto)</option>
+                </select>
+              </div>
+              <button type="submit" class="btn primary" id="urlBtn">تنزيل وتنظيم الآن</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Live Jobs Feed -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">سجل العمليات</h2>
+            <div class="inline-controls">
+              <select id="jobsFilter" aria-label="تصفية العمليات">
+                <option value="">الكل</option>
+                <option value="done">مكتمل</option>
+                <option value="processing">قيد المعالجة</option>
+                <option value="pending">بالانتظار</option>
+                <option value="review">للمراجعة</option>
+                <option value="duplicate">مكرر</option>
+                <option value="failed">أخطاء</option>
+                <option value="skipped">تم تخطيه</option>
+              </select>
+              <button type="button" class="btn secondary" id="refreshJobsBtn">تحديث</button>
+            </div>
+          </div>
+          <div class="jobs-list" id="jobsList">
+            <p class="empty-state">لا توجد عمليات حتى الآن.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 2: Review Queue -->
+    <section role="tabpanel" id="panel-review" aria-labelledby="tab-review" hidden="until-found">
+      <div class="panel-body">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">قائمة المراجعة</h2>
+              <p class="muted">الأغاني غير المؤكدة أو النادرة تُحفظ هنا سليمة دون أي تعديل حتى تؤكد الاسم والغلاف.</p>
+            </div>
+            <div class="inline-controls">
+              <button type="button" class="btn secondary btn-sm" id="aiResolveAllBtn">✨ فحص الكل بـ Gemini</button>
+              <button type="button" class="btn secondary" id="refreshReviewsBtn">تحديث</button>
+            </div>
+          </div>
+          <div id="reviewsList" class="reviews-list">
+            <p class="empty-state">ممتاز! لا توجد أغاني بانتظار المراجعة حالياً.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 2b: Duplicates -->
+    <section role="tabpanel" id="panel-duplicates" aria-labelledby="tab-duplicates" hidden="until-found">
+      <div class="panel-body">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">الأغاني المكررة</h2>
+              <p class="muted">تُعزل النسخ المكررة هنا خارج مكتبة Plex. يمكنك مقارنة الجودة وتشغيل النسختين ثم الحذف أو الاستبدال أو الاحتفاظ بالاثنتين.</p>
+            </div>
+            <button type="button" class="btn secondary" id="refreshDupsBtn">تحديث</button>
+          </div>
+          <div id="dupsList" class="reviews-list">
+            <p class="empty-state">لا توجد أغاني مكررة حالياً.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 3: Watch Folders -->
+    <section role="tabpanel" id="panel-watch" aria-labelledby="tab-watch" hidden="until-found">
+      <div class="panel-body">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">المجلدات المُراقَبة</h2>
+              <p class="muted">يمكنك مراقبة عدة مجلدات مختلفة في وقت واحد مع إعدادات مستقلة لكل مجلد.</p>
+            </div>
+            <div class="inline-controls">
+              <button type="button" class="btn secondary" id="scanNowBtn">فحص الآن</button>
+              <button type="button" class="btn primary" id="addWatchBtn">+ إضافة مجلد</button>
+            </div>
+          </div>
+          <div id="watchList" class="watch-list">
+            <p class="empty-state">جاري التحميل...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 4: Settings & Tools -->
+    <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden="until-found">
+      <div class="panel-body">
+        <form id="settingsForm" class="stack-lg">
+          <div class="card">
+            <h2 class="card-title">الإعدادات العامة للتنظيم</h2>
+            <div class="form-grid">
+              <div class="field">
+                <label for="setDefaultLang">لغة التسمية الافتراضية</label>
+                <select id="setDefaultLang" name="default_lang">
+                  <option value="smart-ar">عربي ذكي (smart-ar) — العربي عربي والأجنبي أصلي</option>
+                  <option value="ar">عربي دائماً (ar)</option>
+                  <option value="en">أجنبي / رسمي (en)</option>
+                  <option value="auto">تلقائي (auto)</option>
+                  <option value="keep">إبقاء الأسماء كما هي (keep)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="setFormat">قالب اسم الملف</label>
+                <input type="text" id="setFormat" name="filename_format" dir="ltr" placeholder="{artist} - {title}">
+              </div>
+              <div class="field">
+                <label for="setCoverFormat">صيغة بوستر الألبوم</label>
+                <select id="setCoverFormat" name="cover_format">
+                  <option value="jpg">JPG (cover.jpg)</option>
+                  <option value="png">PNG (cover.png)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="setMinRes">الحد الأدنى لدقة الغلاف (px)</label>
+                <input type="number" id="setMinRes" name="min_res" min="200" max="2000" step="50">
+              </div>
+              <div class="field">
+                <label for="setPoll">فاصل الفحص (ثوانٍ)</label>
+                <input type="number" id="setPoll" name="watch_poll_interval" min="2" max="120">
+              </div>
+              <div class="field">
+                <label for="setStability">انتظار ثبات الملف (ثوانٍ)</label>
+                <input type="number" id="setStability" name="file_stability_seconds" min="2" max="120">
+              </div>
+            </div>
+            <div class="checks-row">
+              <label class="check-label"><input type="checkbox" id="setSaveCovers" name="save_covers"> حفظ صور الأغلفة في مجلد <code>covers/</code></label>
+              <label class="check-label"><input type="checkbox" id="setAlbumPoster" name="fetch_album_poster"> جلب بوستر الألبوم الكامل تلقائياً</label>
+              <label class="check-label"><input type="checkbox" id="setAutoVideoThumb" name="auto_video_thumbnail"> استخدام صورة الفيديو (Thumbnail مربعة 1:1) تلقائياً عند عدم توفر غلاف رسمي</label>
+              <label class="check-label"><input type="checkbox" id="setDupDetect" name="duplicate_detection"> كشف الأغاني المكررة تلقائياً وعزلها في مجلد المكرر</label>
+              <label class="check-label"><input type="checkbox" id="setUpdateAlbum" name="update_album"> تحديث وسم الألبوم (Album) بالاسم الرسمي</label>
+            </div>
+            <div class="field theme-row">
+              <label for="themeSelect">مظهر الواجهة</label>
+              <select id="themeSelect">
+                <option value="system">تلقائي (حسب النظام)</option>
+                <option value="light">فاتح</option>
+                <option value="dark">داكن</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">الذكاء الاصطناعي (Gemini API — اختياري)</h2>
+              <div class="inline-controls">
+                <button type="button" class="btn secondary btn-sm" id="fetchGeminiModelsBtn">جلب النماذج</button>
+                <button type="button" class="btn secondary" id="testGeminiBtn">اختبار الاتصال</button>
+              </div>
+            </div>
+            <p class="muted">يساعد في تصحيح أسماء الأغاني العربية القديمة والفرانكو وتحديد لغة الأغنية تلقائياً عند فشل المطابقة.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="setGeminiKey">مفتاح Gemini API</label>
+                <input type="password" id="setGeminiKey" name="gemini_api_key" dir="ltr" placeholder="AIza..." autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="setGeminiModel">النموذج</label>
+                <select id="setGeminiModel" name="gemini_model" dir="ltr">
+                  <option value="gemini-flash-latest">gemini-flash-latest</option>
+                </select>
+              </div>
+            </div>
+            <div class="checks-row">
+              <label class="check-label"><input type="checkbox" id="setGeminiEnabled" name="gemini_enabled"> تفعيل Gemini تلقائياً للأغاني الغامضة</label>
+              <button type="button" class="btn danger-outline btn-sm" id="clearGeminiKeyBtn">مسح المفتاح</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">بوت تيليجرام (Telegram Bot — اختياري)</h2>
+              <span class="pill" id="tgDetailStatus">متوقف</span>
+            </div>
+            <p class="muted">أرسل رابطاً أو ملف MP3 للبوت فيقوم بتنزيله وتنظيمه والرد عليك بالبوستر والاسم النهائي.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="setTgToken">Telegram Bot Token</label>
+                <input type="password" id="setTgToken" name="telegram_bot_token" dir="ltr" placeholder="123456:ABC..." autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="setTgAllowed">المعرّفات المسموح بها (مفصولة بفاصلة)</label>
+                <input type="text" id="setTgAllowed" name="telegram_allowed_users" dir="ltr" placeholder="123456789, 987654321">
+              </div>
+              <div class="field">
+                <label for="setTgNotify">Chat ID لإشعارات جميع المهام (اختياري)</label>
+                <input type="text" id="setTgNotify" name="telegram_notify_chat_id" dir="ltr" placeholder="123456789">
+              </div>
+            </div>
+            <div class="checks-row">
+              <button type="button" class="btn danger-outline btn-sm" id="clearTgTokenBtn">مسح التوكن</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">تحديث مكتبة Plex تلقائياً (اختياري)</h2>
+              <div class="inline-controls">
+                <button type="button" class="btn secondary btn-sm" id="fetchPlexSectionsBtn">جلب المكتبات</button>
+                <button type="button" class="btn secondary btn-sm" id="refreshPlexNowBtn">تحديث Plex الآن</button>
+                <button type="button" class="btn secondary btn-sm" id="forceRefreshPlexNowBtn">إجبار تحديث الأغلفة</button>
+              </div>
+            </div>
+            <p class="muted">يرسل إشعار تحديث فوري لمكتبة الموسيقى في Plex فور جاهزية أي أغنية لتظهر مباشرة في Plex وPlexamp. للحصول على <code>X-Plex-Token</code>: افتح أي عنصر في Plex Web ← <strong>Get Info</strong> ← <strong>View XML</strong> ← انسخ قيمة <code>X-Plex-Token</code> من الرابط.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="setPlexUrl">عنوان سيرفر Plex</label>
+                <input type="url" id="setPlexUrl" name="plex_url" dir="ltr" placeholder="http://YOUR_PLEX_IP:32400">
+              </div>
+              <div class="field">
+                <label for="setPlexToken">X-Plex-Token</label>
+                <input type="password" id="setPlexToken" name="plex_token" dir="ltr" placeholder="..." autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="setPlexSection">مكتبة الموسيقى</label>
+                <select id="setPlexSection" name="plex_section_id">
+                  <option value="">اضغط «جلب المكتبات» للاختيار</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="setPlexScanPath">مسار الفحص الجزئي داخل Plex (اختياري)</label>
+                <input type="text" id="setPlexScanPath" name="plex_scan_path" dir="ltr" placeholder="/data/music">
+              </div>
+            </div>
+            <div class="checks-row">
+              <label class="check-label"><input type="checkbox" id="setPlexEnabled" name="plex_enabled"> تفعيل تحديث مكتبة Plex تلقائياً بعد كل أغنية جاهزة</label>
+              <button type="button" class="btn danger-outline btn-sm" id="clearPlexTokenBtn">مسح التوكن</button>
+            </div>
+            <p class="muted" style="margin-block-start:0.5rem">نصيحة: من إعدادات مكتبة الموسيقى داخل Plex ← <strong>Edit Library → Advanced</strong>، فعّل <strong>Prefer local metadata</strong> لعرض الاسم العربي والغلاف المدمج بدقة عالية.</p>
+          </div>
+
+          <div class="actions-bar">
+            <button type="submit" class="btn primary" id="saveSettingsBtn">حفظ جميع الإعدادات</button>
+          </div>
+        </form>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">أدوات محرك التنزيل (yt-dlp & Cookies)</h2>
+            <button type="button" class="btn secondary" id="updateYtdlpBtn">تحديث yt-dlp الآن</button>
+          </div>
+          <div class="ytdlp-info" id="ytdlpInfo">
+            <p class="muted">جاري قراءة الحالة...</p>
+          </div>
+          <div class="cookies-box">
+            <div class="inline-controls">
+              <label class="btn secondary" for="cookiesInput">رفع cookies.txt</label>
+              <input type="file" id="cookiesInput" accept=".txt,text/plain" hidden>
+              <button type="button" class="btn danger-outline" id="deleteCookiesBtn" hidden>حذف cookies.txt</button>
+            </div>
+            <p class="muted">مفيد إذا واجه YouTube قيود تسجيل الدخول أو التحقق لبعض الفيديوهات. <strong>نصيحة:</strong> لتجنب انتهاء صلاحية الكوكيز بسرعة، صدّر <code>cookies.txt</code> من نافذة تصفح متخفٍ (Incognito) بعد تسجيل الدخول لـ YouTube ثم أغلق النافذة المتخفية فوراً.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Watch Folder Add/Edit Dialog -->
+  <dialog id="watchDialog" closedby="any" aria-labelledby="watchDialogTitle">
+    <form id="watchForm" class="dialog-form">
+      <div class="dialog-header">
+        <h2 id="watchDialogTitle">إضافة مجلد مُراقَب</h2>
+        <button type="button" class="icon-btn" data-close-dialog="watchDialog" aria-label="إغلاق">✕</button>
+      </div>
+      <input type="hidden" id="wfId">
+      <div class="field">
+        <label for="wfName">الاسم</label>
+        <input type="text" id="wfName" placeholder="مثال: تنزيلات يوتيوب" required>
+      </div>
+      <div class="field">
+        <label for="wfPath">مسار المجلد داخل الحاوية</label>
+        <div class="input-with-btn">
+          <input type="text" id="wfPath" dir="ltr" placeholder="/watch/folder1" required>
+          <button type="button" class="btn secondary" data-browse-target="wfPath">استعراض</button>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="wfMode">طريقة المعالجة</label>
+          <select id="wfMode">
+            <option value="move">نقل إلى done / review (موصى به)</option>
+            <option value="in_place">في نفس المكان (In-Place)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="wfLang">اللغة</label>
+          <select id="wfLang">
+            <option value="smart-ar">عربي ذكي (smart-ar)</option>
+            <option value="ar">عربي دائماً (ar)</option>
+            <option value="en">أجنبي / رسمي (en)</option>
+            <option value="auto">تلقائي (auto)</option>
+            <option value="keep">إبقاء الأسماء (keep)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="wfOutput">مجلد الإخراج (عند وضع النقل)</label>
+        <div class="input-with-btn">
+          <input type="text" id="wfOutput" dir="ltr" placeholder="/data/done">
+          <button type="button" class="btn secondary" data-browse-target="wfOutput">استعراض</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="wfReview">مجلد المراجعة</label>
+        <div class="input-with-btn">
+          <input type="text" id="wfReview" dir="ltr" placeholder="/data/review">
+          <button type="button" class="btn secondary" data-browse-target="wfReview">استعراض</button>
+        </div>
+      </div>
+      <div class="checks-row">
+        <label class="check-label"><input type="checkbox" id="wfRecursive" checked> فحص المجلدات الفرعية والألبومات</label>
+        <label class="check-label"><input type="checkbox" id="wfSaveCovers" checked> حفظ <code>covers/</code></label>
+        <label class="check-label"><input type="checkbox" id="wfEnabled" checked> مفعّل</label>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn secondary" data-close-dialog="watchDialog">إلغاء</button>
+        <button type="submit" class="btn primary">حفظ المجلد</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Folder Browser Dialog -->
+  <dialog id="browseDialog" closedby="any" aria-labelledby="browseDialogTitle">
+    <div class="dialog-form">
+      <div class="dialog-header">
+        <h2 id="browseDialogTitle">اختيار مجلد</h2>
+        <button type="button" class="icon-btn" data-close-dialog="browseDialog" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="browse-bar">
+        <button type="button" class="btn secondary btn-sm" id="browseUpBtn">⬆ للأعلى</button>
+        <code id="browseCurrent" dir="ltr">/</code>
+      </div>
+      <div id="browseList" class="browse-list"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn secondary" data-close-dialog="browseDialog">إلغاء</button>
+        <button type="button" class="btn primary" id="browseSelectBtn">اختيار هذا المجلد</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Cover Search Picker Dialog -->
+  <dialog id="coverDialog" closedby="any" aria-labelledby="coverDialogTitle">
+    <div class="dialog-form dialog-wide">
+      <div class="dialog-header">
+        <h2 id="coverDialogTitle">بحث عن غلاف رسمي</h2>
+        <button type="button" class="icon-btn" data-close-dialog="coverDialog" aria-label="إغلاق">✕</button>
+      </div>
+      <form id="coverSearchForm" class="input-with-btn">
+        <input type="text" id="coverSearchInput" placeholder="اسم الفنان والأغنية..." required>
+        <button type="submit" class="btn primary">بحث</button>
+      </form>
+      <div id="coverResults" class="cover-grid"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn secondary" data-close-dialog="coverDialog">إغلاق</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Edit Completed Song Dialog -->
+  <dialog id="editJobDialog" closedby="any" aria-labelledby="editJobDialogTitle">
+    <form id="editJobForm" class="dialog-form dialog-wide">
+      <div class="dialog-header">
+        <h2 id="editJobDialogTitle">تعديل الأغنية والغلاف</h2>
+        <button type="button" class="icon-btn" data-close-dialog="editJobDialog" aria-label="إغلاق">✕</button>
+      </div>
+      <input type="hidden" id="editJobId">
+      <p class="muted" id="editJobFileName" style="margin:0"></p>
+      <audio id="editJobAudio" controls preload="none" style="width:100%; block-size:36px"></audio>
+      <div class="form-row">
+        <div class="field">
+          <label for="editJobArtist">الفنان</label>
+          <input type="text" id="editJobArtist" required>
+        </div>
+        <div class="field">
+          <label for="editJobTitle">الأغنية</label>
+          <input type="text" id="editJobTitle" required>
+        </div>
+        <div class="field">
+          <label for="editJobAlbum">الألبوم</label>
+          <input type="text" id="editJobAlbum">
+        </div>
+      </div>
+      <div class="field">
+        <label for="editJobCoverUrl">الغلاف الجديد (اتركه فارغاً للإبقاء على الغلاف الحالي)</label>
+        <div class="cover-preview-row">
+          <img class="cover-thumb" id="editJobThumb" alt="">
+          <input type="text" dir="ltr" id="editJobCoverUrl" style="flex:1; min-inline-size:180px" placeholder="https://... أو اختر أحد الخيارات">
+          <button type="button" class="btn secondary btn-sm" id="editJobSearchCoverBtn">بحث عن غلاف</button>
+          <button type="button" class="btn secondary btn-sm" id="editJobVideoThumbBtn" hidden>🎬 صورة الفيديو</button>
+          <label class="btn secondary btn-sm" style="cursor:pointer">
+            📁 رفع صورة
+            <input type="file" id="editJobUploadCover" accept="image/jpeg,image/png,image/webp" hidden>
+          </label>
+          <label class="check-label" style="font-size:0.82rem"><input type="checkbox" id="editJobSquareCrop"> قص مربع 1:1</label>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn secondary" data-close-dialog="editJobDialog">إلغاء</button>
+        <button type="submit" class="btn primary" id="editJobSaveBtn">حفظ التعديلات</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

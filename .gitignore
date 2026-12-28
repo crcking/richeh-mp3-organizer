@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.DS_Store
+*.db
+*.db-shm
+*.db-wal
+config/
+data/
+tmp/
+zima.env
+*.env
