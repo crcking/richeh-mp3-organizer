@@ -742,6 +742,16 @@ def create_app() -> FastAPI:
     if os.path.isdir(STATIC_DIR):
         app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+        @app.get("/favicon.ico", include_in_schema=False)
+        def favicon():
+            ico = os.path.join(STATIC_DIR, "favicon.ico")
+            if os.path.isfile(ico):
+                return FileResponse(ico, media_type="image/x-icon")
+            png = os.path.join(STATIC_DIR, "favicon-32x32.png")
+            if os.path.isfile(png):
+                return FileResponse(png, media_type="image/png")
+            raise HTTPException(404)
+
         @app.get("/")
         def index():
             return FileResponse(os.path.join(STATIC_DIR, "index.html"))

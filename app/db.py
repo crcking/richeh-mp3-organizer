@@ -350,11 +350,24 @@ class Database:
 
     def list_jobs(self, status: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
         limit = max(1, min(500, int(limit)))
+        statuses: list[str] = []
+        if status:
+            raw = status.strip()
+            if raw == "active":
+                statuses = ["processing", "pending"]
+            else:
+                statuses = [s.strip() for s in raw.split(",") if s.strip()]
         with self._lock:
-            if status:
+            if len(statuses) == 1:
                 rows = self._conn.execute(
                     "SELECT * FROM jobs WHERE status = ? ORDER BY id DESC LIMIT ?",
-                    (status, limit),
+                    (statuses[0], limit),
+                ).fetchall()
+            elif len(statuses) > 1:
+                placeholders = ",".join("?" for _ in statuses)
+                rows = self._conn.execute(
+                    f"SELECT * FROM jobs WHERE status IN ({placeholders}) ORDER BY id DESC LIMIT ?",
+                    (*statuses, limit),
                 ).fetchall()
             else:
                 rows = self._conn.execute(

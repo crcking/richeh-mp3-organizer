@@ -140,6 +140,8 @@ function selectTab(tab, focusTab = false) {
   if (focusTab) tab.focus();
   tab.scrollIntoView({ block: "nearest", inline: "nearest" });
 
+  if (targetId === "panel-dashboard") loadActiveJobs();
+  if (targetId === "panel-jobs") loadJobs();
   if (targetId === "panel-review") loadReviews();
   if (targetId === "panel-duplicates") loadDuplicates();
   if (targetId === "panel-watch") loadWatchFolders();
@@ -247,52 +249,80 @@ async function loadStats() {
   }
 }
 
-async function loadJobs() {
-  const status = $("#jobsFilter").value;
+function renderJobRow(j) {
+  const st = STATUS_LABELS[j.status] || { text: j.status, cls: "" };
+  const origin = ORIGIN_LABELS[j.origin] || j.origin;
+  const primary = j.final_name || j.original_name;
+  const metaParts = [origin];
+  if (j.artist || j.title) metaParts.push(`${j.artist || ""} - ${j.title || ""}`.replace(/^ - | - $/g, ""));
+  if (j.error_message) metaParts.push(j.error_message);
+  const hasCover = j.status === "done" || Boolean(j.cover_url);
+  const cacheBust = encodeURIComponent(j.updated_at || "");
+  const coverHtml = hasCover
+    ? `<img class="job-cover" src="/api/jobs/${j.id}/cover?v=${cacheBust}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'job-cover',textContent:'♫'}))">`
+    : `<div class="job-cover" aria-hidden="true">♫</div>`;
+  const editBtnHtml =
+    j.status === "done" && j.item_type === "file"
+      ? `<button type="button" class="btn secondary btn-sm job-edit-btn" data-job-id="${j.id}">✏️ تعديل</button>`
+      : "";
+  return `
+    <div class="job-row">
+      ${coverHtml}
+      <div class="job-meta">
+        <div class="job-title" title="${esc(primary)}">${esc(primary)}</div>
+        <div class="job-sub" title="${esc(metaParts.join(" • "))}">${esc(metaParts.join(" • "))}</div>
+      </div>
+      <div class="job-status">
+        <span class="pill ${st.cls}">${esc(st.text)}</span>
+        ${editBtnHtml || `<span class="muted">${j.score ? `${Math.round(j.score * 100)}%` : ""}</span>`}
+      </div>
+    </div>`;
+}
+
+function bindEditJobButtons(container) {
+  for (const btn of $$(".job-edit-btn", container)) {
+    btn.addEventListener("click", () => openEditJobDialog(Number(btn.dataset.jobId)));
+  }
+}
+
+async function loadActiveJobs() {
+  const container = $("#activeJobsList");
+  if (!container) return;
   try {
-    const jobs = await api(`/api/jobs?limit=60${status ? `&status=${encodeURIComponent(status)}` : ""}`);
-    const container = $("#jobsList");
+    const jobs = await api("/api/jobs?status=processing,pending&limit=50");
+    if (!jobs.length) {
+      container.innerHTML = '<p class="empty-state">لا توجد عمليات قيد التنفيذ أو الانتظار حالياً.</p>';
+      return;
+    }
+    container.innerHTML = jobs.map(renderJobRow).join("");
+    bindEditJobButtons(container);
+  } catch (e) {
+    console.warn("Active jobs failed:", e);
+  }
+}
+
+async function loadJobs() {
+  const filterEl = $("#jobsFilter");
+  const container = $("#jobsList");
+  if (!container) return;
+  const status = filterEl ? filterEl.value : "";
+  try {
+    const jobs = await api(`/api/jobs?limit=100${status ? `&status=${encodeURIComponent(status)}` : ""}`);
     if (!jobs.length) {
       container.innerHTML = '<p class="empty-state">لا توجد عمليات مطابقة.</p>';
       return;
     }
-    container.innerHTML = jobs
-      .map((j) => {
-        const st = STATUS_LABELS[j.status] || { text: j.status, cls: "" };
-        const origin = ORIGIN_LABELS[j.origin] || j.origin;
-        const primary = j.final_name || j.original_name;
-        const metaParts = [origin];
-        if (j.artist || j.title) metaParts.push(`${j.artist || ""} - ${j.title || ""}`.replace(/^ - | - $/g, ""));
-        if (j.error_message) metaParts.push(j.error_message);
-        const hasCover = j.status === "done" || Boolean(j.cover_url);
-        const cacheBust = encodeURIComponent(j.updated_at || "");
-        const coverHtml = hasCover
-          ? `<img class="job-cover" src="/api/jobs/${j.id}/cover?v=${cacheBust}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'job-cover',textContent:'♫'}))">`
-          : `<div class="job-cover" aria-hidden="true">♫</div>`;
-        const editBtnHtml =
-          j.status === "done" && j.item_type === "file"
-            ? `<button type="button" class="btn secondary btn-sm job-edit-btn" data-job-id="${j.id}">✏️ تعديل</button>`
-            : "";
-        return `
-          <div class="job-row">
-            ${coverHtml}
-            <div class="job-meta">
-              <div class="job-title" title="${esc(primary)}">${esc(primary)}</div>
-              <div class="job-sub" title="${esc(metaParts.join(" • "))}">${esc(metaParts.join(" • "))}</div>
-            </div>
-            <div class="job-status">
-              <span class="pill ${st.cls}">${esc(st.text)}</span>
-              ${editBtnHtml || `<span class="muted">${j.score ? `${Math.round(j.score * 100)}%` : ""}</span>`}
-            </div>
-          </div>`;
-      })
-      .join("");
-    for (const btn of $$(".job-edit-btn", container)) {
-      btn.addEventListener("click", () => openEditJobDialog(Number(btn.dataset.jobId)));
-    }
+    container.innerHTML = jobs.map(renderJobRow).join("");
+    bindEditJobButtons(container);
   } catch (e) {
     showToast(`خطأ في تحميل السجل: ${e.message}`, "error");
   }
+}
+
+function refreshVisibleJobs() {
+  if (!$("#panel-dashboard").hidden) loadActiveJobs();
+  const jobsPanel = $("#panel-jobs");
+  if (jobsPanel && !jobsPanel.hidden) loadJobs();
 }
 
 /* ---------- Upload & URL Download ---------- */
@@ -346,7 +376,7 @@ function initUpload() {
       $("#uploadAlbumName").value = "";
       textEl.textContent = "لم يتم اختيار ملفات بعد";
       loadStats();
-      loadJobs();
+      loadActiveJobs();
     } catch (err) {
       showToast(`فشل الرفع: ${err.message}`, "error");
     } finally {
@@ -369,7 +399,7 @@ function initUpload() {
       showToast("تمت إضافة الرابط إلى قائمة التنزيل والمعالجة!", "ok");
       $("#urlInput").value = "";
       loadStats();
-      loadJobs();
+      loadActiveJobs();
     } catch (err) {
       showToast(`تعذر تنزيل الرابط: ${err.message}`, "error");
     } finally {
@@ -533,7 +563,7 @@ async function loadReviews() {
             showToast("لم يتمكن Gemini من تحديد بيانات أدق لهذه الأغنية", "error");
           }
           loadReviews();
-          loadJobs();
+          refreshVisibleJobs();
         } catch (err) {
           showToast(`تعذر الفحص بـ Gemini: ${err.message}`, "error");
         } finally {
@@ -566,7 +596,7 @@ async function loadReviews() {
           showToast(`تم تطبيق المراجعة #${reviewId} بنجاح!`, "ok");
           loadReviews();
           loadStats();
-          loadJobs();
+          refreshVisibleJobs();
         } catch (err) {
           showToast(`تعذر التطبيق: ${err.message}`, "error");
         } finally {
@@ -580,7 +610,7 @@ async function loadReviews() {
           showToast(`تم تجاهل المراجعة #${reviewId}`, "ok");
           loadReviews();
           loadStats();
-          loadJobs();
+          refreshVisibleJobs();
         } catch (err) {
           showToast(`خطأ: ${err.message}`, "error");
         }
@@ -700,7 +730,7 @@ async function loadDuplicates() {
           showToast(label, "ok");
           loadDuplicates();
           loadStats();
-          loadJobs();
+          refreshVisibleJobs();
         } catch (err) {
           showToast(`خطأ: ${err.message}`, "error");
           btns.forEach((b) => (b.disabled = false));
@@ -1086,6 +1116,7 @@ function initEditJobDialog() {
       dialog.close();
       showToast("تم حفظ التعديلات وتحديث الغلاف بنجاح!", "ok");
       loadJobs();
+      loadActiveJobs();
       loadStats();
     } catch (err) {
       showToast(`تعذر حفظ التعديلات: ${err.message}`, "error");
@@ -1106,6 +1137,35 @@ function init() {
 
   $("#refreshJobsBtn").addEventListener("click", () => { loadStats(); loadJobs(); });
   $("#jobsFilter").addEventListener("change", loadJobs);
+  const refreshActiveBtn = $("#refreshActiveJobsBtn");
+  if (refreshActiveBtn) refreshActiveBtn.addEventListener("click", () => { loadStats(); loadActiveJobs(); });
+  const openJobsTabBtn = $("#openJobsTabBtn");
+  if (openJobsTabBtn) {
+    openJobsTabBtn.addEventListener("click", () => {
+      const f = $("#jobsFilter");
+      if (f) f.value = "";
+      const t = $("#tab-jobs");
+      if (t) selectTab(t);
+    });
+  }
+  for (const cardBtn of $$(".stat-card-btn")) {
+    cardBtn.addEventListener("click", () => {
+      const scrollId = cardBtn.getAttribute("data-nav-scroll");
+      if (scrollId) {
+        const el = document.getElementById(scrollId);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      const tabId = cardBtn.getAttribute("data-nav-tab");
+      const filter = cardBtn.getAttribute("data-nav-filter");
+      if (tabId === "tab-jobs" && filter !== null) {
+        const f = $("#jobsFilter");
+        if (f) f.value = filter;
+      }
+      const t = tabId ? document.getElementById(tabId) : null;
+      if (t) selectTab(t);
+    });
+  }
   $("#refreshReviewsBtn").addEventListener("click", loadReviews);
   const refreshDupsBtn = $("#refreshDupsBtn");
   if (refreshDupsBtn) refreshDupsBtn.addEventListener("click", loadDuplicates);
@@ -1141,7 +1201,7 @@ function init() {
         );
       }
       loadReviews();
-      loadJobs();
+      refreshVisibleJobs();
     } finally {
       btn.disabled = false;
       btn.textContent = origText;
@@ -1429,11 +1489,11 @@ function init() {
   });
 
   loadStats();
-  loadJobs();
+  loadActiveJobs();
   setInterval(() => {
     loadStats();
-    if (!$("#panel-dashboard").hidden) loadJobs();
-  }, 6000);
+    refreshVisibleJobs();
+  }, 5500);
 }
 
 document.addEventListener("DOMContentLoaded", init);

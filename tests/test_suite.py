@@ -1070,3 +1070,50 @@ def test_duplicate_detection_and_actions(isolated_env, cover_server):
         assert any(e.get("_is_edit") and e.get("id") == j_keep for e in events)
 
         assert client.get("/api/duplicates?status=pending").json() == []
+
+
+def test_favicon_readex_font_and_jobs_filter(isolated_env):
+    from fastapi.testclient import TestClient
+
+    from app.web import create_app
+
+    app = create_app()
+    with TestClient(app) as client:
+        # 1. Favicon & self-hosted Readex Pro font routes
+        fav = client.get("/favicon.ico")
+        assert fav.status_code == 200
+        assert len(fav.content) > 100
+
+        fav_png = client.get("/static/favicon-32x32.png")
+        assert fav_png.status_code == 200
+
+        font = client.get("/static/fonts/readex-pro-arabic.woff2")
+        assert font.status_code == 200
+        assert font.content[:4] == b"wOF2"
+
+        # 2. Index HTML exposes Readex Pro preload, favicon links, Jobs Log tab, and activeJobsList
+        html = client.get("/").text
+        assert "readex-pro-arabic.woff2" in html
+        assert "/favicon.ico" in html
+        assert 'id="tab-jobs"' in html
+        assert 'id="panel-jobs"' in html
+        assert 'id="activeJobsList"' in html
+
+        # 3. Multi-status filtering on /api/jobs
+        db = app.state.db
+        j_pending = db.create_job(source_path="/tmp/p.mp3", original_name="p.mp3", status="pending")
+        j_proc = db.create_job(source_path="/tmp/r.mp3", original_name="r.mp3", status="processing")
+        j_done = db.create_job(source_path="/tmp/d.mp3", original_name="d.mp3", status="done")
+        j_fail = db.create_job(source_path="/tmp/f.mp3", original_name="f.mp3", status="failed")
+
+        active_csv = client.get("/api/jobs?status=pending,processing").json()
+        active_csv_ids = {j["id"] for j in active_csv}
+        assert {j_pending["id"], j_proc["id"]}.issubset(active_csv_ids)
+        assert j_done["id"] not in active_csv_ids
+        assert j_fail["id"] not in active_csv_ids
+
+        active_alias = client.get("/api/jobs?status=active").json()
+        active_alias_ids = {j["id"] for j in active_alias}
+        assert {j_pending["id"], j_proc["id"]}.issubset(active_alias_ids)
+        assert j_done["id"] not in active_alias_ids
+        assert j_fail["id"] not in active_alias_ids

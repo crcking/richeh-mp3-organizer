@@ -11,7 +11,12 @@
     } catch {}
   </script>
   <title>Richeh MP3 Organizer</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="preload" href="/static/fonts/readex-pro-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/favicon-192.png">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/style.css?v=2">
 </head>
 <body>
   <header class="app-header">
@@ -33,6 +38,9 @@
       <div class="tablist" role="tablist" aria-label="التنقل الرئيسي">
         <button type="button" role="tab" id="tab-dashboard" data-panel="panel-dashboard" aria-selected="true">
           لوحة التحكم والرفع
+        </button>
+        <button type="button" role="tab" id="tab-jobs" data-panel="panel-jobs" aria-selected="false">
+          سجل العمليات
         </button>
         <button type="button" role="tab" id="tab-review" data-panel="panel-review" aria-selected="false">
           المراجعة <span class="badge" id="reviewBadge" hidden>0</span>
@@ -57,30 +65,30 @@
     <section role="tabpanel" id="panel-dashboard" aria-labelledby="tab-dashboard" tabindex="0">
       <div class="panel-body">
         <div class="stats-grid" aria-label="إحصائيات">
-          <div class="stat-card">
+          <button type="button" class="stat-card stat-card-btn" data-nav-tab="tab-jobs" data-nav-filter="done">
             <span class="stat-label">مكتمل</span>
             <strong class="stat-val success" id="statDone">0</strong>
-          </div>
-          <div class="stat-card">
+          </button>
+          <button type="button" class="stat-card stat-card-btn" data-nav-scroll="activeJobsCard">
             <span class="stat-label">قيد المعالجة</span>
             <strong class="stat-val info" id="statActive">0</strong>
-          </div>
-          <div class="stat-card">
+          </button>
+          <button type="button" class="stat-card stat-card-btn" data-nav-tab="tab-review">
             <span class="stat-label">للمراجعة</span>
             <strong class="stat-val warn" id="statReview">0</strong>
-          </div>
-          <div class="stat-card">
+          </button>
+          <button type="button" class="stat-card stat-card-btn" data-nav-tab="tab-duplicates">
             <span class="stat-label">مكرر</span>
             <strong class="stat-val warn" id="statDuplicates">0</strong>
-          </div>
-          <div class="stat-card">
+          </button>
+          <button type="button" class="stat-card stat-card-btn" data-nav-tab="tab-watch">
             <span class="stat-label">مجلدات مراقَبة</span>
             <strong class="stat-val" id="statFolders">0</strong>
-          </div>
-          <div class="stat-card">
+          </button>
+          <button type="button" class="stat-card stat-card-btn" data-nav-tab="tab-jobs" data-nav-filter="failed">
             <span class="stat-label">أخطاء</span>
             <strong class="stat-val danger" id="statFailed">0</strong>
-          </div>
+          </button>
         </div>
 
         <div class="two-col">
@@ -139,10 +147,34 @@
           </div>
         </div>
 
-        <!-- Live Jobs Feed -->
+        <!-- Active & Pending Jobs Feed -->
+        <div class="card" id="activeJobsCard">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">العمليات الجارية والمنتظرة</h2>
+              <p class="muted">تظهر هنا العمليات قيد المعالجة أو الانتظار فقط، وتنتقل تلقائياً إلى «سجل العمليات» عند الانتهاء.</p>
+            </div>
+            <div class="inline-controls">
+              <button type="button" class="btn secondary btn-sm" id="openJobsTabBtn">سجل العمليات الكامل</button>
+              <button type="button" class="btn secondary" id="refreshActiveJobsBtn">تحديث</button>
+            </div>
+          </div>
+          <div class="jobs-list" id="activeJobsList">
+            <p class="empty-state">لا توجد عمليات قيد التنفيذ أو الانتظار حالياً.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 1b: Full Jobs Log -->
+    <section role="tabpanel" id="panel-jobs" aria-labelledby="tab-jobs" hidden="until-found">
+      <div class="panel-body">
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">سجل العمليات</h2>
+            <div>
+              <h2 class="card-title">سجل العمليات</h2>
+              <p class="muted">الأرشيف الكامل لكل العمليات المكتملة والمراجعة والمكررة والأخطاء مع إمكانية تعديل الأغاني المكتملة.</p>
+            </div>
             <div class="inline-controls">
               <select id="jobsFilter" aria-label="تصفية العمليات">
                 <option value="">الكل</option>
@@ -543,6 +575,6 @@
     </form>
   </dialog>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=2"></script>
 </body>
 </html>
