@@ -1087,6 +1087,9 @@ def test_favicon_readex_font_and_jobs_filter(isolated_env):
         fav_png = client.get("/static/favicon-32x32.png")
         assert fav_png.status_code == 200
 
+        brand_png = client.get("/static/brand-icon.png")
+        assert brand_png.status_code == 200
+
         font = client.get("/static/fonts/readex-pro-arabic.woff2")
         assert font.status_code == 200
         assert font.content[:4] == b"wOF2"

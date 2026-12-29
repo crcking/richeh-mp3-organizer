@@ -28,7 +28,7 @@ networks:
 
 x-casaos:
   hostname: ""
-  icon: https://cdn.jsdelivr.net/gh/selfhst/icons/png/plexamp.png
+  icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/musicbrainz.png
   index: /
   is_uncontrolled: false
   main: richeh-mp3-organizer
